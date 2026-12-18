@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Plus } from 'lucide-react';
+import { Search, Plus, MonitorPlay } from 'lucide-react';
 import { motion } from 'motion/react';
 import { DynamicBackground } from './DynamicBackground';
 import { AppLogo } from './AppLogo';
@@ -12,6 +12,7 @@ interface LayoutProps {
   setActivePage: (page: Page) => void;
   onSearchToggle: () => void;
   onAddClick: () => void;
+  onAvailabilityClick: () => void;
 }
 
 export const Layout: React.FC<LayoutProps> = ({ 
@@ -19,7 +20,8 @@ export const Layout: React.FC<LayoutProps> = ({
   activePage, 
   setActivePage, 
   onSearchToggle,
-  onAddClick
+  onAddClick,
+  onAvailabilityClick
 }) => {
   const tabs: { id: Page; label: string }[] = [
     { id: 'tracker', label: 'Tracker' },
@@ -50,6 +52,13 @@ export const Layout: React.FC<LayoutProps> = ({
 
             {/* Actions: Add (Plus) and Search */}
             <div className="flex items-center gap-2">
+              <button
+                onClick={onAvailabilityClick}
+                className="p-2 text-[#576d87] hover:text-[#e7e7e7] transition-all rounded-full hover:bg-white/5"
+                title="Wo läuft was?"
+              >
+                <MonitorPlay className="w-5 h-5" />
+              </button>
               <button 
                 onClick={onAddClick}
                 className="p-2 text-[#576d87] hover:text-[#e7e7e7] transition-all rounded-full hover:bg-white/5"

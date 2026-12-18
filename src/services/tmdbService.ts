@@ -268,10 +268,71 @@ const LOGO_BASE_URL = 'https://image.tmdb.org/t/p/w92';
  * Data comes from TMDB's watch provider endpoint, which is powered by JustWatch.
  * Documentaries are searched as movies first and as TV series if no movie matches.
  */
+const PROVIDER_CACHE_KEY = 'tmdb-watch-providers';
+const PROVIDER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+type ProviderCache = Record<string, { at: number; result: WatchProviderResult }>;
+let providerCache: ProviderCache | undefined;
+
+function readProviderCache(): ProviderCache {
+  if (providerCache) return providerCache;
+  try {
+    providerCache = JSON.parse(localStorage.getItem(PROVIDER_CACHE_KEY) || '{}') || {};
+  } catch {
+    providerCache = {};
+  }
+  return providerCache!;
+}
+
+function writeProviderCache(key: string, result: WatchProviderResult) {
+  const cache = readProviderCache();
+  const now = Date.now();
+  cache[key] = { at: now, result };
+  // Drop expired entries so the stored object does not grow forever.
+  for (const k of Object.keys(cache)) {
+    if (now - cache[k].at > PROVIDER_CACHE_TTL_MS) delete cache[k];
+  }
+  try {
+    localStorage.setItem(PROVIDER_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // Storage full or blocked: the in-memory cache still works for this session.
+  }
+}
+
+/** Cached providers of a title, or undefined when they were not loaded in the last 24 hours. */
+export function getCachedWatchProviders(
+  title: string,
+  type: 'movie' | 'show' | 'documentary',
+  region = 'DE'
+): WatchProviderResult | undefined {
+  const entry = readProviderCache()[providerCacheKey(title, type, region)];
+  return entry && Date.now() - entry.at <= PROVIDER_CACHE_TTL_MS ? entry.result : undefined;
+}
+
+function providerCacheKey(title: string, type: string, region: string) {
+  return `${region}|${type}|${normalizeTitle(title)}`;
+}
+
+/**
+ * Streaming services for a title, cached for 24 hours in localStorage.
+ * The availability overview checks the whole library, so the cache keeps that to one load per day.
+ */
 export async function fetchWatchProviders(
   title: string,
   type: 'movie' | 'show' | 'documentary',
   region = 'DE'
+): Promise<WatchProviderResult | undefined> {
+  const cached = getCachedWatchProviders(title, type, region);
+  if (cached) return cached;
+  const result = await fetchWatchProvidersUncached(title, type, region);
+  if (result) writeProviderCache(providerCacheKey(title, type, region), result);
+  return result;
+}
+
+async function fetchWatchProvidersUncached(
+  title: string,
+  type: 'movie' | 'show' | 'documentary',
+  region: string
 ): Promise<WatchProviderResult | undefined> {
   if (!TMDB_API_KEY || !title.trim()) return undefined;
 
