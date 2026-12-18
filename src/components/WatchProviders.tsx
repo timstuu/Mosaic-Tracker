@@ -65,7 +65,7 @@ export const WatchProviders: React.FC<WatchProvidersProps> = ({ title, type }) =
           {cinemaChip}
           {result?.providers.map(provider => (
             <a
-              key={provider.id}
+              key={provider.name}
               href={result?.link}
               target="_blank"
               rel="noopener noreferrer"

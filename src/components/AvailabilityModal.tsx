@@ -30,7 +30,7 @@ export const AvailabilityModal: React.FC<AvailabilityModalProps> = ({ isOpen, on
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
-  const selectedGroup = providerGroups.find(g => String(g.provider.id) === selected);
+  const selectedGroup = providerGroups.find(g => `p:${g.provider.name}` === selected);
   const shown = selected === CINEMA ? cinemaItems : selectedGroup?.items ?? [];
   const loading = checked < total;
 
@@ -78,9 +78,9 @@ export const AvailabilityModal: React.FC<AvailabilityModalProps> = ({ isOpen, on
               </button>
               {providerGroups.map(({ provider, items: groupItems }) => (
                 <button
-                  key={provider.id}
-                  onClick={() => setSelected(String(provider.id))}
-                  className={chipClass(selected === String(provider.id))}
+                  key={provider.name}
+                  onClick={() => setSelected(`p:${provider.name}`)}
+                  className={chipClass(selected === `p:${provider.name}`)}
                 >
                   {provider.logoUrl ? (
                     <img src={provider.logoUrl} alt="" loading="lazy" className="w-6 h-6 rounded-md" />

@@ -268,6 +268,52 @@ const LOGO_BASE_URL = 'https://image.tmdb.org/t/p/w92';
  * Data comes from TMDB's watch provider endpoint, which is powered by JustWatch.
  * Documentaries are searched as movies first and as TV series if no movie matches.
  */
+/**
+ * Suffixes TMDB adds for a cheaper tier or a resale channel of the same service,
+ * e.g. "Netflix Standard with Ads", "Paramount Plus Amazon Channel".
+ */
+const PROVIDER_VARIANT_SUFFIX =
+  /\s+(?:standard with ads|basic with ads|with ads|ads|amazon channel|apple tv(?: plus)? channel|roku premium channel|premium|basic|standard|kids)$/i;
+
+/** Variants that are not a plain suffix. Keys are lowercase. */
+const PROVIDER_ALIASES: Record<string, string> = {
+  'joyn plus': 'Joyn',
+  'wow tv': 'WOW',
+};
+
+/** "Netflix Standard with Ads" → "Netflix", "MGM Plus Amazon Channel" → "MGM Plus". */
+export function canonicalProviderName(name: string): string {
+  let result = name.trim();
+  let previous = '';
+  while (result !== previous) {
+    previous = result;
+    result = result.replace(PROVIDER_VARIANT_SUFFIX, '').trim();
+  }
+  return PROVIDER_ALIASES[result.toLowerCase()] ?? (result || name);
+}
+
+/** "Paramount+" and "Paramount Plus" are the same service. */
+export function providerKey(name: string): string {
+  return name.toLowerCase().replace(/\+/g, ' plus').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * One entry per service: variants are merged into the main provider and keep its logo.
+ * Order stays TMDB's priority order, by the first variant seen.
+ */
+export function mergeProviderVariants(providers: WatchProvider[]): WatchProvider[] {
+  const byName = new Map<string, WatchProvider>();
+  for (const provider of providers) {
+    const name = canonicalProviderName(provider.name);
+    const key = providerKey(name);
+    const existing = byName.get(key);
+    const isMain = providerKey(provider.name) === key;
+    if (!existing) byName.set(key, { ...provider, name });
+    else if (isMain) byName.set(key, { ...provider, name }); // keep the main service's id and logo
+  }
+  return [...byName.values()];
+}
+
 const PROVIDER_CACHE_KEY = 'tmdb-watch-providers';
 const PROVIDER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -306,7 +352,9 @@ export function getCachedWatchProviders(
   region = 'DE'
 ): WatchProviderResult | undefined {
   const entry = readProviderCache()[providerCacheKey(title, type, region)];
-  return entry && Date.now() - entry.at <= PROVIDER_CACHE_TTL_MS ? entry.result : undefined;
+  return entry && Date.now() - entry.at <= PROVIDER_CACHE_TTL_MS
+    ? { ...entry.result, providers: mergeProviderVariants(entry.result.providers) }
+    : undefined;
 }
 
 function providerCacheKey(title: string, type: string, region: string) {
@@ -362,7 +410,7 @@ async function fetchWatchProvidersUncached(
           logoUrl: p.logo_path ? `${LOGO_BASE_URL}${p.logo_path}` : undefined,
         }));
 
-      return { providers, link: regionData?.link };
+      return { providers: mergeProviderVariants(providers), link: regionData?.link };
     }
     return { providers: [] };
   } catch (error) {
