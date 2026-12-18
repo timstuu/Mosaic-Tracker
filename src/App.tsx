@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { ensurePushSubscription } from './lib/push';
 import { Auth } from './components/Auth';
@@ -17,6 +17,7 @@ import { enrichWithSynopsis } from './services/synopsisService';
 import { Star, Search, X, LayoutGrid, BarChart3, Settings as SettingsIcon, Trash2, Database, Shield, Bookmark, ExternalLink, Film, Tv, Book, Gamepad2, Plus, Edit2, Trophy, LogOut, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChallengeModal } from './components/ChallengeModal';
+import { AvailabilityModal } from './components/AvailabilityModal';
 import { ToastContainer, ToastMessage } from './components/Toast';
 
 import { MosaicView } from './components/MosaicView';
@@ -54,6 +55,8 @@ export default function App() {
   const [editingItem, setEditingItem] = useState<MediaItem | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [isChallengeModalOpen, setIsChallengeModalOpen] = useState(false);
+  const [isAvailabilityOpen, setIsAvailabilityOpen] = useState(false);
+  const closeAvailability = useCallback(() => setIsAvailabilityOpen(false), []);
   const [viewMode, setViewMode] = useState<'list' | 'mosaic'>('mosaic');
   const [backlogViewMode, setBacklogViewMode] = useState<'list' | 'mosaic'>('mosaic');
   const [expandedBacklogTypes, setExpandedBacklogTypes] = useState<Set<MediaType>>(new Set());
@@ -1112,6 +1115,7 @@ const dateB = new Date(b.watchDate || b.endDate || b.dateAdded || 0).getTime() |
       setActivePage={setActivePage} 
       onSearchToggle={() => setIsSearchVisible(!isSearchVisible)}
       onAddClick={() => setIsAddModalOpen(true)}
+      onAvailabilityClick={() => setIsAvailabilityOpen(true)}
     >
       <div className="max-w-4xl mx-auto px-0 font-sans">
         <AnimatePresence>
@@ -1218,6 +1222,13 @@ const dateB = new Date(b.watchDate || b.endDate || b.dateAdded || 0).getTime() |
         isOpen={isChallengeModalOpen}
         onClose={() => setIsChallengeModalOpen(false)}
         onSave={handleSaveChallenge}
+      />
+
+      <AvailabilityModal
+        isOpen={isAvailabilityOpen}
+        onClose={closeAvailability}
+        items={mediaItems}
+        onItemClick={setEditingItem}
       />
 
       <ToastContainer toasts={toasts} onRemove={removeToast} />
