@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { MediaItem, MediaStatus, MediaType } from '../types';
-import { fetchWatchProviders, getCachedWatchProviders, WatchProvider } from '../services/tmdbService';
+import { fetchWatchProviders, getCachedWatchProviders, providerKey, WatchProvider } from '../services/tmdbService';
 import { isCinemaCandidate, useNowPlaying } from './useNowPlaying';
 
 /** Parallel TMDB lookups. Each lookup is 2 requests, so this stays well under TMDB's rate limit. */
@@ -75,12 +75,14 @@ export function useAvailability(items: MediaItem[], enabled: boolean, includeCom
   );
 
   const providerGroups = useMemo(() => {
-    const groups = new Map<number, ProviderGroup>();
+    // Grouped by name: after merging variants, one service can carry different ids on different titles.
+    const groups = new Map<string, ProviderGroup>();
     for (const item of candidates) {
       for (const provider of providersById[item.id] ?? []) {
-        const group = groups.get(provider.id) ?? { provider, items: [] };
+        const key = providerKey(provider.name);
+        const group = groups.get(key) ?? { provider, items: [] };
         group.items.push(item);
-        groups.set(provider.id, group);
+        groups.set(key, group);
       }
     }
     return [...groups.values()].sort((a, b) => b.items.length - a.items.length);
