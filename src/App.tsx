@@ -1229,6 +1229,7 @@ const dateB = new Date(b.watchDate || b.endDate || b.dateAdded || 0).getTime() |
         onClose={closeAvailability}
         items={mediaItems}
         onItemClick={setEditingItem}
+        suspended={!!editingItem}
       />
 
       <ToastContainer toasts={toasts} onRemove={removeToast} />

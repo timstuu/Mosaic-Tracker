@@ -9,6 +9,8 @@ interface AvailabilityModalProps {
   onClose: () => void;
   items: MediaItem[];
   onItemClick: (item: MediaItem) => void;
+  /** True while an entry opened from here is shown on top. Esc then belongs to that entry. */
+  suspended?: boolean;
 }
 
 const CINEMA = 'cinema';
@@ -17,18 +19,22 @@ const CINEMA = 'cinema';
  * "Wo läuft was?": the saved titles that run in cinemas or on a streaming service right now,
  * without opening each entry. The first view is the cinema list.
  */
-export const AvailabilityModal: React.FC<AvailabilityModalProps> = ({ isOpen, onClose, items, onItemClick }) => {
+export const AvailabilityModal: React.FC<AvailabilityModalProps> = ({ isOpen, onClose, items, onItemClick, suspended = false }) => {
   const [selected, setSelected] = useState<string>(CINEMA);
   const [includeCompleted, setIncludeCompleted] = useState(false);
   const { cinemaItems, providerGroups, checked, total } = useAvailability(items, isOpen, includeCompleted);
 
+  // Each new opening starts on the cinema view.
   useEffect(() => {
-    if (!isOpen) return;
-    setSelected(CINEMA);
+    if (isOpen) setSelected(CINEMA);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || suspended) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  }, [isOpen, suspended, onClose]);
 
   const selectedGroup = providerGroups.find(g => `p:${g.provider.name}` === selected);
   const shown = selected === CINEMA ? cinemaItems : selectedGroup?.items ?? [];
@@ -120,18 +126,16 @@ export const AvailabilityModal: React.FC<AvailabilityModalProps> = ({ isOpen, on
                     : 'Keine Titel bei diesem Anbieter.'}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-x-3 gap-y-4 items-start">
                   {shown.map(item => (
                     <button
                       key={item.id}
-                      onClick={() => {
-                        onClose();
-                        onItemClick(item);
-                      }}
+                      // The entry opens on top (higher z-index); closing it returns here.
+                      onClick={() => onItemClick(item)}
                       title={item.title}
-                      className="text-left group"
+                      className="text-left group flex flex-col justify-start"
                     >
-                      <div className="relative aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/40 border border-white/10">
+                      <div className="relative w-full aspect-[2/3] rounded-lg overflow-hidden shadow-lg shadow-black/40 border border-white/10">
                         {item.imageUrl ? (
                           <img
                             src={item.imageUrl}
